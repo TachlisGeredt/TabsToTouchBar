@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="TabsToTouchBar"
 BUILD_DIR="$ROOT_DIR/build"
 OBJ_DIR="$BUILD_DIR/obj"
+MODULE_CACHE="$BUILD_DIR/ModuleCache"
 APP_BUNDLE="$BUILD_DIR/$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
@@ -12,41 +13,60 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 SDK_PATH="$(xcrun --show-sdk-path)"
 TARGET="x86_64-apple-macosx13.0"
 
-rm -rf "$OBJ_DIR" "$APP_BUNDLE"
-mkdir -p "$OBJ_DIR/ModuleCache" "$MACOS_DIR" "$RESOURCES_DIR"
+mkdir -p "$OBJ_DIR" "$MODULE_CACHE" "$MACOS_DIR" "$RESOURCES_DIR"
 
-# 1. Compile CDFRBridge (Objective-C private DFR/NSTouchBar bridge)
-clang -c "$ROOT_DIR/Sources/CDFRBridge/CDFRBridge.m" \
-    -o "$OBJ_DIR/CDFRBridge.o" \
-    -isysroot "$SDK_PATH" \
-    -target "$TARGET" \
-    -fobjc-arc \
-    -fmodules \
-    -fmodules-cache-path="$OBJ_DIR/ModuleCache" \
-    -I"$ROOT_DIR/Sources/CDFRBridge/include" \
-    -O2
+# 1. Compile CDFRBridge only if missing or source changed
+BRIDGE_M="$ROOT_DIR/Sources/CDFRBridge/CDFRBridge.m"
+BRIDGE_H="$ROOT_DIR/Sources/CDFRBridge/include/CDFRBridge.h"
+BRIDGE_O="$OBJ_DIR/CDFRBridge.o"
+if [[ ! -f "$BRIDGE_O" || "$BRIDGE_M" -nt "$BRIDGE_O" || "$BRIDGE_H" -nt "$BRIDGE_O" ]]; then
+    clang -c "$BRIDGE_M" \
+        -o "$BRIDGE_O" \
+        -isysroot "$SDK_PATH" \
+        -target "$TARGET" \
+        -fobjc-arc \
+        -fmodules \
+        -fmodules-cache-path="$MODULE_CACHE" \
+        -I"$ROOT_DIR/Sources/CDFRBridge/include" \
+        -O2
+fi
 
-# 2. Compile TabsToTouchBarCore module
-swiftc \
-    -O \
-    -whole-module-optimization \
-    -sdk "$SDK_PATH" \
-    -target "$TARGET" \
-    -module-cache-path "$OBJ_DIR/ModuleCache" \
-    -module-name TabsToTouchBarCore \
-    -emit-module \
-    -emit-module-path "$OBJ_DIR/TabsToTouchBarCore.swiftmodule" \
-    -emit-object \
-    -parse-as-library \
-    "$ROOT_DIR"/Sources/TabsToTouchBarCore/*.swift \
-    -o "$OBJ_DIR/TabsToTouchBarCore.o"
+# 2. Compile TabsToTouchBarCore only if missing or any core source changed
+CORE_O="$OBJ_DIR/TabsToTouchBarCore.o"
+CORE_NEEDS_BUILD=0
+if [[ ! -f "$CORE_O" || ! -f "$OBJ_DIR/TabsToTouchBarCore.swiftmodule" ]]; then
+    CORE_NEEDS_BUILD=1
+else
+    for f in "$ROOT_DIR"/Sources/TabsToTouchBarCore/*.swift; do
+        if [[ "$f" -nt "$CORE_O" ]]; then
+            CORE_NEEDS_BUILD=1
+            break
+        fi
+    done
+fi
+
+if [[ "$CORE_NEEDS_BUILD" -eq 1 ]]; then
+    swiftc \
+        -O \
+        -whole-module-optimization \
+        -sdk "$SDK_PATH" \
+        -target "$TARGET" \
+        -module-cache-path "$MODULE_CACHE" \
+        -module-name TabsToTouchBarCore \
+        -emit-module \
+        -emit-module-path "$OBJ_DIR/TabsToTouchBarCore.swiftmodule" \
+        -emit-object \
+        -parse-as-library \
+        "$ROOT_DIR"/Sources/TabsToTouchBarCore/*.swift \
+        -o "$CORE_O"
+fi
 
 # 3. Compile TabsToTouchBar executable linking CDFRBridge + TabsToTouchBarCore
 swiftc \
     -O \
     -sdk "$SDK_PATH" \
     -target "$TARGET" \
-    -module-cache-path "$OBJ_DIR/ModuleCache" \
+    -module-cache-path "$MODULE_CACHE" \
     -I "$OBJ_DIR" \
     -I "$ROOT_DIR/Sources/CDFRBridge/include" \
     -F "$SDK_PATH/System/Library/PrivateFrameworks" \
@@ -55,8 +75,8 @@ swiftc \
     -framework ServiceManagement \
     -framework QuartzCore \
     -framework DFRFoundation \
-    "$OBJ_DIR/CDFRBridge.o" \
-    "$OBJ_DIR/TabsToTouchBarCore.o" \
+    "$BRIDGE_O" \
+    "$CORE_O" \
     "$ROOT_DIR"/Sources/TabsToTouchBar/*.swift \
     -o "$MACOS_DIR/$APP_NAME"
 
