@@ -12,6 +12,7 @@ MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 SDK_PATH="$(xcrun --show-sdk-path)"
 TARGET="x86_64-apple-macosx13.0"
+JOBS="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 
 mkdir -p "$OBJ_DIR" "$MODULE_CACHE" "$MACOS_DIR" "$RESOURCES_DIR"
 
@@ -48,6 +49,7 @@ fi
 if [[ "$CORE_NEEDS_BUILD" -eq 1 ]]; then
     swiftc \
         -O \
+        -j "$JOBS" \
         -whole-module-optimization \
         -sdk "$SDK_PATH" \
         -target "$TARGET" \
@@ -61,28 +63,45 @@ if [[ "$CORE_NEEDS_BUILD" -eq 1 ]]; then
         -o "$CORE_O"
 fi
 
-# 3. Compile TabsToTouchBar executable linking CDFRBridge + TabsToTouchBarCore
-swiftc \
-    -O \
-    -sdk "$SDK_PATH" \
-    -target "$TARGET" \
-    -module-cache-path "$MODULE_CACHE" \
-    -I "$OBJ_DIR" \
-    -I "$ROOT_DIR/Sources/CDFRBridge/include" \
-    -F "$SDK_PATH/System/Library/PrivateFrameworks" \
-    -framework AppKit \
-    -framework OSAKit \
-    -framework ServiceManagement \
-    -framework QuartzCore \
-    -framework DFRFoundation \
-    "$BRIDGE_O" \
-    "$CORE_O" \
-    "$ROOT_DIR"/Sources/TabsToTouchBar/*.swift \
-    -o "$MACOS_DIR/$APP_NAME"
+# 3. Compile TabsToTouchBar executable only if missing or inputs changed
+BIN_OUT="$MACOS_DIR/$APP_NAME"
+APP_NEEDS_BUILD=0
+if [[ ! -f "$BIN_OUT" || "$BRIDGE_O" -nt "$BIN_OUT" || "$CORE_O" -nt "$BIN_OUT" || "$ROOT_DIR/Resources/Info.plist" -nt "$CONTENTS_DIR/Info.plist" ]]; then
+    APP_NEEDS_BUILD=1
+else
+    for f in "$ROOT_DIR"/Sources/TabsToTouchBar/*.swift; do
+        if [[ "$f" -nt "$BIN_OUT" ]]; then
+            APP_NEEDS_BUILD=1
+            break
+        fi
+    done
+fi
 
-cp "$ROOT_DIR/Resources/Info.plist" "$CONTENTS_DIR/Info.plist"
+if [[ "$APP_NEEDS_BUILD" -eq 1 ]]; then
+    swiftc \
+        -O \
+        -j "$JOBS" \
+        -sdk "$SDK_PATH" \
+        -target "$TARGET" \
+        -module-cache-path "$MODULE_CACHE" \
+        -I "$OBJ_DIR" \
+        -I "$ROOT_DIR/Sources/CDFRBridge/include" \
+        -F "$SDK_PATH/System/Library/PrivateFrameworks" \
+        -framework AppKit \
+        -framework OSAKit \
+        -framework ServiceManagement \
+        -framework QuartzCore \
+        -framework DFRFoundation \
+        "$BRIDGE_O" \
+        "$CORE_O" \
+        "$ROOT_DIR"/Sources/TabsToTouchBar/*.swift \
+        -o "$BIN_OUT"
 
-# Ad-hoc sign so macOS TCC remembers Automation permissions across launches
-codesign --force --deep --sign - "$APP_BUNDLE"
+    cp "$ROOT_DIR/Resources/Info.plist" "$CONTENTS_DIR/Info.plist"
 
-echo "Built and signed: $APP_BUNDLE"
+    # Ad-hoc sign so macOS TCC remembers Automation permissions across launches
+    codesign --force --deep --sign - "$APP_BUNDLE"
+    echo "Built and signed: $APP_BUNDLE"
+else
+    echo "Up to date: $APP_BUNDLE"
+fi
