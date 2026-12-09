@@ -1,7 +1,26 @@
+# macOS & Finder
 .DS_Store
-.build/
-.swiftpm/
+*.log
+
+# Build directories & app bundles
 build/
+.build/
+DerivedData/
+ModuleCache/
+*.app/
+*.dSYM/
+
+# Compiled binaries, objects, and Swift modules
+*.o
+*.a
+*.dylib
+*.swiftmodule
+*.swiftdoc
+*.swiftsourceinfo
+
+# SwiftPM & Xcode
+.swiftpm/
 *.xcodeproj
 *.xcworkspace
-DerivedData/
+xcuserdata/
+Package.resolved
