@@ -9,8 +9,8 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     private let trayItem: NSCustomTouchBarItem
     private let modalTouchBar = NSTouchBar()
     private let rootContainer = NSView()
-    private let backButton = NSButton()
     private let shrinkButton = NSButton()
+    private let backButton = NSButton()
     private let websiteStrip = WebsiteListStripView()
     private let tabStrip = TabScrubStripView()
     private let emptyLabel = NSTextField(labelWithString: "No open tabs in this window")
@@ -103,20 +103,20 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         modalTouchBar.delegate = self
         modalTouchBar.defaultItemIdentifiers = [Self.mainItemIdentifier]
 
+        // Far-left edge: › pointing right to condense back to the right side
+        shrinkButton.bezelStyle = .rounded
+        shrinkButton.image = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: "Shrink TabsToTouchBar")
+        shrinkButton.imagePosition = .imageOnly
+        shrinkButton.target = self
+        shrinkButton.action = #selector(handleShrinkTap)
+        shrinkButton.translatesAutoresizingMaskIntoConstraints = false
+
         backButton.bezelStyle = .rounded
         backButton.image = NSImage(systemSymbolName: "chevron.backward", accessibilityDescription: "Back to Websites")
         backButton.imagePosition = .imageOnly
         backButton.target = self
         backButton.action = #selector(handleBackTap)
         backButton.translatesAutoresizingMaskIntoConstraints = false
-
-        shrinkButton.bezelStyle = .rounded
-        // User requested `‹` pointing left on the far right to shrink
-        shrinkButton.image = NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "Shrink TabsToTouchBar")
-        shrinkButton.imagePosition = .imageOnly
-        shrinkButton.target = self
-        shrinkButton.action = #selector(handleShrinkTap)
-        shrinkButton.translatesAutoresizingMaskIntoConstraints = false
 
         websiteStrip.translatesAutoresizingMaskIntoConstraints = false
         tabStrip.translatesAutoresizingMaskIntoConstraints = false
@@ -134,37 +134,37 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
             self?.onCloseTab?(tabIndex)
         }
 
+        rootContainer.addSubview(shrinkButton)
         rootContainer.addSubview(backButton)
         rootContainer.addSubview(websiteStrip)
         rootContainer.addSubview(tabStrip)
         rootContainer.addSubview(emptyLabel)
-        rootContainer.addSubview(shrinkButton)
 
         let backWidth = backButton.widthAnchor.constraint(equalToConstant: 36)
-        let backLeading = backButton.leadingAnchor.constraint(equalTo: rootContainer.leadingAnchor, constant: 2)
+        let backLeading = backButton.leadingAnchor.constraint(equalTo: shrinkButton.trailingAnchor, constant: 4)
         self.backWidthConstraint = backWidth
         self.backLeadingConstraint = backLeading
 
         NSLayoutConstraint.activate([
             rootContainer.heightAnchor.constraint(equalToConstant: 30),
 
+            shrinkButton.leadingAnchor.constraint(equalTo: rootContainer.leadingAnchor, constant: 2),
+            shrinkButton.centerYAnchor.constraint(equalTo: rootContainer.centerYAnchor),
+            shrinkButton.widthAnchor.constraint(equalToConstant: 36),
+            shrinkButton.heightAnchor.constraint(equalToConstant: 30),
+
             backLeading,
             backWidth,
             backButton.centerYAnchor.constraint(equalTo: rootContainer.centerYAnchor),
             backButton.heightAnchor.constraint(equalToConstant: 30),
 
-            shrinkButton.trailingAnchor.constraint(equalTo: rootContainer.trailingAnchor, constant: -2),
-            shrinkButton.centerYAnchor.constraint(equalTo: rootContainer.centerYAnchor),
-            shrinkButton.widthAnchor.constraint(equalToConstant: 36),
-            shrinkButton.heightAnchor.constraint(equalToConstant: 30),
-
             websiteStrip.leadingAnchor.constraint(equalTo: backButton.trailingAnchor, constant: 4),
-            websiteStrip.trailingAnchor.constraint(equalTo: shrinkButton.leadingAnchor, constant: -6),
+            websiteStrip.trailingAnchor.constraint(equalTo: rootContainer.trailingAnchor, constant: -2),
             websiteStrip.topAnchor.constraint(equalTo: rootContainer.topAnchor),
             websiteStrip.bottomAnchor.constraint(equalTo: rootContainer.bottomAnchor),
 
             tabStrip.leadingAnchor.constraint(equalTo: backButton.trailingAnchor, constant: 4),
-            tabStrip.trailingAnchor.constraint(equalTo: shrinkButton.leadingAnchor, constant: -6),
+            tabStrip.trailingAnchor.constraint(equalTo: rootContainer.trailingAnchor, constant: -2),
             tabStrip.topAnchor.constraint(equalTo: rootContainer.topAnchor),
             tabStrip.bottomAnchor.constraint(equalTo: rootContainer.bottomAnchor),
 
