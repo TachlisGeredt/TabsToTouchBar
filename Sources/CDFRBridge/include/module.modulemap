@@ -1,0 +1,4 @@
+module CDFRBridge {
+    header "CDFRBridge.h"
+    export *
+}
