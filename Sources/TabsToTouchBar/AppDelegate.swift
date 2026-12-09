@@ -1,10 +1,12 @@
 import AppKit
+import ServiceManagement
 import TabsToTouchBarCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private enum DefaultsKey {
         static let isExpanded = "touchBarExpanded"
         static let prefersAllTabs = "prefersAllTabs"
+        static let hasConfiguredLaunchAtLogin = "hasConfiguredLaunchAtLogin"
     }
 
     private let defaults = UserDefaults.standard
@@ -40,9 +42,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingSwitchTarget: (browser: BrowserKind, index: Int)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        enableLaunchAtLoginOnFirstLaunch()
         wireCallbacks()
         observeWorkspace()
         evaluateFrontmostApp(NSWorkspace.shared.frontmostApplication)
+    }
+
+    private func enableLaunchAtLoginOnFirstLaunch() {
+        guard !defaults.bool(forKey: DefaultsKey.hasConfiguredLaunchAtLogin) else { return }
+        defaults.set(true, forKey: DefaultsKey.hasConfiguredLaunchAtLogin)
+        if SMAppService.mainApp.status != .enabled {
+            try? SMAppService.mainApp.register()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
