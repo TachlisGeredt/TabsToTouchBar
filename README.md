@@ -28,20 +28,33 @@ A lightweight, native macOS menu-bar utility that brings your active browser win
 - macOS 13.0+ (Ventura or later) on a Mac with a Touch Bar
 - Xcode Command Line Tools (Swift 5.8+)
 
-## Build & Run
+## Build & Install
 
 ```bash
-# Build and ad-hoc sign build/TabsToTouchBar.app
-./scripts/build_app.sh
+# Build and install to /Applications/TabsToTouchBar.app
+make install
 
 # Launch the app
+open /Applications/TabsToTouchBar.app
+```
+
+Or build locally without installing:
+
+```bash
+make build
 open build/TabsToTouchBar.app
 ```
 
 To run the core unit tests:
 
 ```bash
-./scripts/run_tests.sh
+make test
+```
+
+To uninstall:
+
+```bash
+make uninstall
 ```
 
 ## Permissions
