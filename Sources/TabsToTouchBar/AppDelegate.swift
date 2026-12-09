@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let defaults = UserDefaults.standard
     private let browserBridge = BrowserBridge()
     private let faviconService = FaviconService()
-    private let statusMenu = StatusMenuController()
+    private lazy var statusMenu = StatusMenuController()
 
     private lazy var stateMachine: TouchBarStateMachine = {
         let prefersAll = defaults.object(forKey: DefaultsKey.prefersAllTabs) as? Bool ?? true
